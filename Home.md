@@ -1,4 +1,4 @@
-# Getting started with BuguRTOS-0.8.x
+# Getting started with BuguRTOS-1.0.x
 
 ##Hello, %username%!!!
 If you are reading this flow of words, then you may be interested in BuguRTOS.
@@ -19,7 +19,7 @@ and some people think that OS is a software library, that enables execution of "
 
 BuguRTOS now is such a library. In fact BuguRTOS is a set of source and header files, written in C and assembler,
 that you can use in your project of
-[Giant](http://www.themoscowtimes.com/business/article/russia-wants-in-on-a-killer-robot-future/500203.html) [Anthropomorphic](http://www.youtube.com/watch?v=UPh7uFMLmSw) [Robot](http://player.vimeo.com/video/75781782?title=0&byline=0&portrait=0&autoplay=1) firmware.
+[Giant](http://www.themoscowtimes.com/business/article/russia-wants-in-on-a-killer-robot-future/500203.html) [Anthropomorphic](http://www.youtube.com/watch?v=UPh7uFMLmSw) [Combat](https://www.youtube.com/watch?v=NDsVhpA24n4) [Robot](http://player.vimeo.com/video/75781782?title=0&byline=0&portrait=0&autoplay=1) firmware.
 
 ###Why should I need this?
 If you like to blink a LED on you Arduino<sup>TM</sup>, then you definitely **DON'T NEED AN OS!**
@@ -54,11 +54,9 @@ you can see the list of different RTOS.
     #include<native.h> //Native API include
     /*Project includes, defines, declarations etc.*/
 
-    void idle_main(void * arg )
-    {
-    	/*You may write your idle_main or use builtin.*/
-    	while(1);
-    }
+    /*
+    Some other code here.
+    */
     int main(void)
     {
     	init_bugurt();
@@ -77,7 +75,63 @@ you can see the list of different RTOS.
 First of all, multitasking OS is scheduler and other basic process (task,thread etc.) control services.
 All this stuff will be described below.
 
-###Process.
+##Interrupts.
+If you want to use BuguRTOS api inside interrupts, then you need to declare your Interrupt Service Routine (ISR) with **BGRT_INTERRUPT** macro.
+This macro gives a proper wrapper for user ISR. Real ISR should be as small as possible and use as little resources as possible.
+If you need to do some complex work, then you should use virtual interrupt for such work.
+
+####WARNING!!!
+Since BuguRTOS-1.0.0 no context switch is done on ISR enter! 
+This may lead to stack overflow on some architectures!!!
+
+Example:
+```C
+BGRT_INTERRUPT(SOME_INTERRUPT)
+{
+    /*Do something.*/
+}
+```
+###Virtual interrupts.
+The BuguRTOS kernel have an interrupt virtualization layer. Virtual interrupts are declared using **bgrt_vint_t** type.
+Virtual interrupts have a software priority which is used when they are scheduled for execution.
+Also one virtual ISR may be used to process different interrupt sources. In such case one may use an argument pointer to process different data sets with one ISR.
+
+Example:
+```C
+bgrt_vint_t my_vint;
+
+void do_my_vint(void * arg)
+{
+    /*Do some complex work.*/
+}
+
+int main(void)
+{
+    /*On init phase do:*/
+    
+    /*On interrupt firing do_my_vint(some_arg) will be called.*/
+    bgrt_vint_init( &my_vint, MY_VINT_PRIORITY, (bgrt_code_t)do_my_vint, (void *)some_arg );
+    /*Some other init code ...*/
+}
+
+BGRT_INTERRUPT(SOME_INTERRUPT)
+{
+    /*Do something.*/
+    
+    /*
+    Now fire a virtual interrupt for some complex work.
+    */
+    
+    /*   
+    BGRT_KBLOCK is wrapper macro for kernel block (a control structure 
+    which is responsible kernel services on certain CPU).
+    
+    BGRT_KBLOCK.vic is virtual interrupt controller.
+    */
+    bgrt_vint_push_isr( &my_vint, &BGRT_KBLOCK.vic );
+}
+```
+###Processes.
 In different OSes it may be called process, task, thread etc., but the main pint is
 **independent CPU instruction execution flow**.
 
@@ -158,7 +212,7 @@ To deal with common resources, events and time user needs some synchronization p
 BuguRTOS-0.8.x kernel provides following primitives:
  1. software timers for time management;
  2. critical sections for fast data access control;
- 3. basic synchronization primitive (sync_t) which can be used to construct conventional ones such as mutex, semaphore etc.
+ 3. basic synchronization primitive (bgrt_sync_t) which can be used to construct conventional ones such as mutex, semaphore etc.
 
 Software timers and critical sections are supposed to be used directly.
 
@@ -216,7 +270,7 @@ BuguRTOS has preemptive scheduler, so most prioritized processes are executed fi
 If there are two or more processes of the same priority, they are executed in **fifo** manner, so first started process gets executed first.
 
 Every process has its own timer, which counts process execution time. A process may be preempted by a scheduler
-on every system timer tick (**round robbin** scheduling policy), or only when its timer expires (clean **fifo**
+on every system timer tick (**round-robin** scheduling policy), or only when its timer expires (clean **fifo**
 scheduling policy).
 
 In **real time** processes timer is used as watchdog, so when watchdog expires scheduler stops such process
@@ -269,13 +323,13 @@ and enabled on last critical section exit.
 A program is supposed to exit critical sections **as fast as possible**.
 
 #####Basic synchronization primitive.
-BuguRTOS kernel provides **sync_t** primitive for library usage.
+BuguRTOS kernel provides **bgrt_sync_t** primitive for library usage.
 It is documented in BuguRTOS API reference manual, check releases on the project page.
-Also you can see **native** lib for examples of **sync_t** usage.
+Also you can see **native** lib for examples of **bgrt_sync_t** usage.
 
-####Generic lib synchronization primitives.
+####Native lib synchronization primitives.
 There are some primitives, implemented in **native** lib.
-All these primitives use **sync_t** primitive, provided by BuguRTOS kernel.
+All these primitives use **bgrt_sync_t** primitive, provided by BuguRTOS kernel.
 
 #####Mutexes.
 Mutex is mutual exclusion primitive.
@@ -290,8 +344,8 @@ status_t status;
 
 mutex_init( &some_mutex, MUTEX_PRIO ); /*This initiates mutex, for usage in processes main,
                                        one must use mutex_init_isr in critical sections etc.*/
-status = mutex_try_lock( &some_mutex );/*This funtion tries to lock mutex, caller is not blocked.*/
-status = mutex_lock( &some_mutex );    /*This funtion locks mutex, caller is blocked
+status = mutex_try_lock( &some_mutex );/*This function tries to lock mutex, caller is not blocked.*/
+status = mutex_lock( &some_mutex );    /*This function locks mutex, caller is blocked
                                        until mutex is free.*/
 status = mutex_free( &some_mutex );    /*This function frees mutex, if there are blocked processes,
                                        then mutex is passed to most prioritized of them.*/
@@ -322,7 +376,7 @@ status = sem_lock( &some_sem );    /*This function locks semaphore, caller is bl
 status = sem_free( &some_sem );    /*This function frees semaphore, if there are blocked processes,
                                    then most prioritized of them gets resumed.*/
 
-/*Semaphore in BuguRTOS may have an owner process, as sync_t is used as sem_t parent type.*/
+/*Semaphore in BuguRTOS may have an owner process, as bgrt_sync_t is used as sem_t parent type.*/
 SYNC_SET_OWNER( &some_sem, &some_proc ); /*This macro assigns an owner*/
 SYNC_CLEAR_OWNER( &some_sem );           /*This macro clears an owner*/
 ```
@@ -363,7 +417,7 @@ status = mutex_lock( &some_mutex );            /*Mutex must be locked.*/
 status = cond_broadcast( &some_cond );         /*Wake up all waiting processes.*/
 status = mutex_free( &some_mutex );            /*Must free the mutex*/
 
-/*Conditional in BuguRTOS may have an owner process, as sync_t is used as cond_t parent type.*/
+/*Conditional in BuguRTOS may have an owner process, as bgrt_sync_t is used as cond_t parent type.*/
 SYNC_SET_OWNER( &some_cond, &some_proc ); /*This macro assigns an owner*/
 SYNC_CLEAR_OWNER( &some_cond );           /*This macro clears an owner*/
 ```
@@ -422,7 +476,7 @@ status = ipc_wait( &some_ep, &wait_for, BLOCK_CALLER);
 
 /*
 Send a message.
-A sender will bw blocked until reply.
+A sender will be blocked until reply.
 */
 status = ipc_send( &some_ep, &some_msg );
 
