@@ -26,3 +26,14 @@
 * ~~**Хотя бы попытаться** разделить private и public API.~~ DOEN!
 * ~~Добавить АССЕРТЫ в виде BGRT_ASSERT для того, чтобы ввести CI в последствии, дефолт - пустой макрос.~~ DOEN!
 * ~~Порт Cortex-M7~~
+
+## Тесты
+* ~~cm0~~
+* ~~cm3~~
+* ~~cm4f~~
+* ~~cm7~~
+* avr
+* avr-vsmp
+* stm8 raisonance
+* stm8 iar
+* stm8 sdcc
