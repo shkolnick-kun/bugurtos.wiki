@@ -34,6 +34,6 @@
 * ~~cm7~~
 * avr
 * avr-vsmp
-* stm8 raisonance
-* stm8 iar
+* ~~stm8 raisonance~~
+* ~~stm8 iar~~
 * stm8 sdcc
