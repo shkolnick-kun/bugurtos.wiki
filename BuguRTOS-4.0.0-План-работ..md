@@ -32,8 +32,8 @@
 * ~~cm3~~
 * ~~cm4f~~
 * ~~cm7~~
-* avr
-* avr-vsmp
+* ~~avr~~
+* ~~avr-vsmp~~
 * ~~stm8 raisonance~~
 * ~~stm8 iar~~
 * stm8 sdcc
