@@ -36,7 +36,7 @@
 * ~~avr-vsmp~~
 * ~~stm8 raisonance~~
 * ~~stm8 iar~~
-* stm8 sdcc
+* ~~stm8 sdcc~~
 
 ## Статический анализ
 * ~~Adlint~~ DOEN!
